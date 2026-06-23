@@ -1,0 +1,131 @@
+@import url('https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Patrick Hand", "Inter", sans-serif;
+  --font-handwritten: "Patrick Hand", "Inter", sans-serif;
+}
+
+@keyframes wiggle {
+  0%, 100% { transform: rotate(-0.5deg); }
+  50% { transform: rotate(0.5deg); }
+}
+
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0px) rotate(-1deg); }
+  50% { transform: translateY(-4px) rotate(1deg); }
+}
+
+@keyframes pencil-scribble {
+  0% { transform: rotate(0deg) translate(0, 0); }
+  25% { transform: rotate(1deg) translate(2px, -1px); }
+  50% { transform: rotate(-1deg) translate(-1px, 2px); }
+  75% { transform: rotate(1px) translate(1px, 1px); }
+  100% { transform: rotate(0deg) translate(0, 0); }
+}
+
+.animate-wiggle {
+  animation: wiggle 0.3s ease-in-out infinite alternate;
+}
+
+.animate-float {
+  animation: float-slow 4s ease-in-out infinite;
+}
+
+.animate-scribble {
+  animation: pencil-scribble 0.15s linear infinite;
+}
+
+:root {
+  --paper-bg: #FAF6EE;
+  --paper-grid: rgba(74, 118, 168, 0.12);
+  --paper-margin: rgba(220, 38, 38, 0.22);
+  --ink-color: #222222;
+  --ink-faint: rgba(34, 34, 34, 0.65);
+  --accent-blue: #4A76A8;
+  --accent-green: #6E8E75;
+  --accent-pink: #D4A5A5;
+}
+
+.theme-dark {
+  --paper-bg: #1B1B19;
+  --paper-grid: rgba(235, 230, 221, 0.06);
+  --paper-margin: rgba(239, 68, 68, 0.15);
+  --ink-color: #EBE6DD;
+  --ink-faint: rgba(235, 230, 221, 0.6);
+  --accent-blue: #5D93B3;
+  --accent-green: #80A87A;
+  --accent-pink: #D4A5A5;
+}
+
+/* Doodle sketchy borders using border-radius with slash syntax */
+.doodle-border {
+  border: 3px solid var(--ink-color);
+  border-radius: 255px 15px 225px 15px/15px 225px 15px 255px;
+}
+
+.doodle-border-pill {
+  border: 3px solid var(--ink-color);
+  border-radius: 100px 85px 95px 110px/95px 105px 90px 100px;
+}
+
+.doodle-border-sm {
+  border: 2px solid var(--ink-color);
+  border-radius: 120px 8px 110px 8px/8px 110px 8px 120px;
+}
+
+/* Notebook lined-paper background pattern */
+.notebook-bg {
+  background-color: var(--paper-bg);
+  background-image: 
+    linear-gradient(var(--paper-grid) 1px, transparent 1px);
+  background-size: 100% 32px;
+  line-height: 32px;
+  position: relative;
+}
+
+.notebook-bg::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 36px;
+  width: 2px;
+  height: 100%;
+  background-color: var(--paper-margin);
+  pointer-events: none;
+}
+
+.doodle-hatch-fill {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--accent-green),
+    var(--accent-green) 8px,
+    #5F7B65 8px,
+    #5F7B65 16px
+  );
+}
+
+.theme-dark .doodle-hatch-fill {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--accent-green),
+    var(--accent-green) 8px,
+    #698B63 8px,
+    #698B63 16px
+  );
+}
+
+/* Focus styles for doodled inputs */
+.doodle-input:focus {
+  outline: none;
+  border-color: var(--accent-blue);
+  box-shadow: 2px 4px 0px var(--ink-color);
+  transform: translateY(-1px);
+}
+
+body {
+  font-family: 'Patrick Hand', 'Inter', sans-serif;
+  letter-spacing: 0.5px;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+

@@ -1,0 +1,6 @@
+{
+  "name": "BiteSized",
+  "description": "An ADHD task-splitter web app designed to defeat executive dysfunction, one micro-step at a time.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,1009 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BiteSized — ADHD Task-Splitter</title>
+    <!-- Google Font Patrick Hand -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS v3 CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Patrick Hand', 'sans-serif'],
+              handwritten: ['Patrick Hand', 'sans-serif'],
+            },
+          }
+        }
+      }
+    </script>
+
+    <style>
+      /* Custom cozy sketchy styles */
+      @keyframes float-slow {
+        0%, 100% { transform: translateY(0px) rotate(-0.5deg); }
+        50% { transform: translateY(-4px) rotate(0.5deg); }
+      }
+      
+      @keyframes pencil-scribble {
+        0% { transform: rotate(0deg) translate(0, 0); }
+        25% { transform: rotate(1deg) translate(1px, -0.5px); }
+        50% { transform: rotate(-1deg) translate(-0.5px, 1px); }
+        75% { transform: rotate(0.5deg) translate(0.5px, 0.5px); }
+        100% { transform: rotate(0deg) translate(0, 0); }
+      }
+
+      .animate-float {
+        animation: float-slow 4s ease-in-out infinite;
+      }
+
+      .animate-scribble {
+        animation: pencil-scribble 0.15s linear infinite;
+      }
+
+      :root {
+        --paper-bg: #FAF6EE;
+        --paper-grid: rgba(74, 118, 168, 0.08);
+        --paper-margin: rgba(220, 38, 38, 0.18);
+        --ink-color: #222222;
+        --accent-blue: #4A76A8;
+        --accent-green: #6E8E75;
+      }
+
+      .theme-dark {
+        --paper-bg: #1B1B19;
+        --paper-grid: rgba(235, 230, 221, 0.04);
+        --paper-margin: rgba(239, 68, 68, 0.12);
+        --ink-color: #EBE6DD;
+        --accent-blue: #5D93B3;
+        --accent-green: #80A87A;
+      }
+
+      /* Sketchy border implementation with specific border-radius */
+      .doodle-border {
+        border: 3px solid var(--ink-color);
+        border-radius: 255px 15px 225px 15px/15px 225px 15px 255px;
+      }
+
+      .doodle-border-pill {
+        border: 3px solid var(--ink-color);
+        border-radius: 100px 85px 95px 110px/95px 105px 90px 100px;
+      }
+
+      .doodle-border-sm {
+        border: 2px solid var(--ink-color);
+        border-radius: 120px 8px 110px 8px/8px 110px 8px 120px;
+      }
+
+      /* Notebook lines styling */
+      .notebook-bg {
+        background-color: var(--paper-bg);
+        background-image: linear-gradient(var(--paper-grid) 1px, transparent 1px);
+        background-size: 100% 32px;
+        line-height: 32px;
+        position: relative;
+      }
+
+      .notebook-bg::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 40px;
+        width: 2px;
+        height: 100%;
+        background-color: var(--paper-margin);
+        pointer-events: none;
+      }
+
+      /* Sketch-like line-through effect */
+      .strike-line {
+        position: absolute;
+        left: 0;
+        top: 50%;
+        height: 3px;
+        background-color: var(--accent-blue);
+        transform: translateY(-50%) rotate(-0.5deg);
+        border-radius: 4px;
+        transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      /* Doodle grid hatch animation */
+      .doodle-hatch-fill {
+        background: repeating-linear-gradient(
+          45deg,
+          var(--accent-green) 0px,
+          var(--accent-green) 8px,
+          #3F6E47 8px,
+          #3F6E47 16px
+        );
+      }
+
+      input:focus {
+        outline: none;
+      }
+
+      body {
+        font-family: 'Patrick Hand', sans-serif;
+        background-color: var(--paper-bg);
+        color: var(--ink-color);
+        transition: background-color 0.3s ease, color 0.3s ease;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen py-8 px-4 flex flex-col items-center justify-start">
+    
+    <!-- Sound & Theme Action Bar -->
+    <div class="w-full max-w-2xl px-2 flex justify-between items-center mb-6 z-10">
+      <!-- Toggle Sound -->
+      <button 
+        id="sound-toggle-btn"
+        onclick="toggleSound()"
+        class="doodle-border-sm px-3 py-1 flex items-center gap-2 cursor-pointer transition-transform hover:scale-105 active:scale-95 bg-transparent font-bold"
+        title="Toggle Synthesizer Sound"
+      >
+        <span id="sound-icon-holder"><i data-lucide="volume-2"></i></span>
+        <span id="sound-label">Bloops On</span>
+      </button>
+
+      <!-- Toggle Theme -->
+      <button 
+        id="theme-toggle-btn"
+        onclick="toggleTheme()"
+        class="doodle-border-sm px-3 py-1 flex items-center gap-2 cursor-pointer transition-transform hover:scale-105 active:scale-95 bg-transparent font-bold"
+      >
+        <span id="theme-icon-holder"><i data-lucide="moon"></i></span>
+        <span id="theme-label">Midnight View</span>
+      </button>
+    </div>
+
+    <!-- Main Content Container -->
+    <div id="confetti-container" class="w-full max-w-2xl flex flex-col gap-6 relative">
+      
+      <!-- Ring binder visual spirals -->
+      <div class="absolute -top-4 left-6 right-6 flex justify-between pointer-events-none px-4 z-20">
+        <!-- 9 static ring binder loops -->
+        <div class="flex flex-col items-center">
+          <div class="w-3.5 h-8 rounded-full border-2 border-[var(--ink-color)] bg-[#D4A5A5] dark:bg-[#2E2E2C] shadow-sm"></div>
+          <div class="w-1.5 h-3 bg-zinc-400 -mt-1 opacity-40 rounded-full"></div>
+        </div>
+        <div class="flex flex-col items-center">
+          <div class="w-3.5 h-8 rounded-full border-2 border-[var(--ink-color)] bg-[#D4A5A5] dark:bg-[#2E2E2C] shadow-sm"></div>
+          <div class="w-1.5 h-3 bg-zinc-400 -mt-1 opacity-40 rounded-full"></div>
+        </div>
+        <div class="flex flex-col items-center">
+          <div class="w-3.5 h-8 rounded-full border-2 border-[var(--ink-color)] bg-[#D4A5A5] dark:bg-[#2E2E2C] shadow-sm"></div>
+          <div class="w-1.5 h-3 bg-zinc-400 -mt-1 opacity-40 rounded-full"></div>
+        </div>
+        <div class="flex flex-col items-center">
+          <div class="w-3.5 h-8 rounded-full border-2 border-[var(--ink-color)] bg-[#D4A5A5] dark:bg-[#2E2E2C] shadow-sm"></div>
+          <div class="w-1.5 h-3 bg-zinc-400 -mt-1 opacity-40 rounded-full"></div>
+        </div>
+        <div class="flex flex-col items-center">
+          <div class="w-3.5 h-8 rounded-full border-2 border-[var(--ink-color)] bg-[#D4A5A5] dark:bg-[#2E2E2C] shadow-sm"></div>
+          <div class="w-1.5 h-3 bg-zinc-400 -mt-1 opacity-40 rounded-full"></div>
+        </div>
+        <div class="flex flex-col items-center">
+          <div class="w-3.5 h-8 rounded-full border-2 border-[var(--ink-color)] bg-[#D4A5A5] dark:bg-[#2E2E2C] shadow-sm"></div>
+          <div class="w-1.5 h-3 bg-zinc-400 -mt-1 opacity-40 rounded-full"></div>
+        </div>
+        <div class="flex flex-col items-center">
+          <div class="w-3.5 h-8 rounded-full border-2 border-[var(--ink-color)] bg-[#D4A5A5] dark:bg-[#2E2E2C] shadow-sm"></div>
+          <div class="w-1.5 h-3 bg-zinc-400 -mt-1 opacity-40 rounded-full"></div>
+        </div>
+        <div class="flex flex-col items-center">
+          <div class="w-3.5 h-8 rounded-full border-2 border-[var(--ink-color)] bg-[#D4A5A5] dark:bg-[#2E2E2C] shadow-sm"></div>
+          <div class="w-1.5 h-3 bg-zinc-400 -mt-1 opacity-40 rounded-full"></div>
+        </div>
+        <div class="flex flex-col items-center">
+          <div class="w-3.5 h-8 rounded-full border-2 border-[var(--ink-color)] bg-[#D4A5A5] dark:bg-[#2E2E2C] shadow-sm"></div>
+          <div class="w-1.5 h-3 bg-zinc-400 -mt-1 opacity-40 rounded-full"></div>
+        </div>
+      </div>
+
+      <!-- Main Master Card in paper format -->
+      <div class="doodle-border p-8 pt-12 relative bg-[var(--paper-bg)] shadow-md animate-float">
+        
+        <!-- Aesthetic solid hand-drawn splash decorations on card corners (like user sketch) -->
+        <!-- Top-Left Blue Petal Splashes -->
+        <svg class="absolute -left-12 -top-6 w-28 h-28 text-sky-400/50 dark:text-sky-500/30 pointer-events-none select-none hidden lg:block" viewBox="0 0 100 100" fill="currentColor">
+          <path d="M 25,60 C 22,50 14,40 25,32 C 34,42 32,54 25,60 Z" />
+          <path d="M 45,45 C 40,35 28,24 38,15 C 48,24 48,36 45,45 Z" />
+          <path d="M 68,40 C 62,30 48,18 56,12 C 66,20 68,28 68,40 Z" />
+        </svg>
+
+        <!-- Bottom-Right Blue Petal Splashes -->
+        <svg class="absolute -right-12 -bottom-6 w-28 h-28 text-sky-400/50 dark:text-sky-500/30 pointer-events-none select-none hidden lg:block" viewBox="0 0 100 100" fill="currentColor">
+          <path d="M 75,40 C 78,50 86,60 75,68 C 66,58 68,46 75,40 Z" />
+          <path d="M 55,55 C 60,65 72,76 62,85 C 52,76 52,64 55,55 Z" />
+          <path d="M 32,60 C 38,70 52,82 44,92 C 34,84 32,72 32,60 Z" />
+        </svg>
+
+        <!-- Interactive Header Title -->
+        <div class="flex flex-col items-center text-center mt-2 mb-6 relative">
+          <div class="relative inline-block">
+            <h1 onclick="playDoodleTone()" class="text-5xl md:text-6xl font-black tracking-tight select-none transform -rotate-1 hover:rotate-1 transition-transform cursor-pointer relative inline-block">
+              BiteSized
+              <div class="absolute -bottom-1 left-0 w-full h-1.5 rounded bg-yellow-400/50 dark:bg-yellow-400/25 transform skew-x-12"></div>
+            </h1>
+            
+            <!-- Sausage peeking HELP cat right next to the title (as in user sketch) -->
+            <svg class="absolute -top-8 -right-24 md:-right-26 w-24 h-16 text-[var(--ink-color)] select-none pointer-events-none" viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M 12,50 C 25,48 50,48 68,52 C 72,53 78,56 78,61 C 78,66 73,68 64,68 C 45,68 20,67 10,61 C 8,58 9,52 12,50 Z" />
+              <path d="M 62,49 L 60,40 L 67,46" />
+              <path d="M 72,50 L 75,41 L 76,51" />
+              <circle cx="71" cy="55" r="1.5" fill="currentColor"></circle>
+              <circle cx="76" cy="54" r="1.5" fill="currentColor"></circle>
+              <path d="M 73.8,58 L 74.8,59 L 75.8,58" />
+              <path d="M 78,56 L 85,55" />
+              <path d="M 78,58 L 86,59" />
+              <path d="M 78,60 L 84,62" />
+              <path d="M 16,60 L 14,72 C 14,74 12,74 11,72" />
+              <path d="M 23,62 L 22,74 C 22,76 20,76 19,74" />
+              <path d="M 52,63 L 52,75 Q 52,77 50,75" />
+              <path d="M 10,55 Q 5,50 5,42 Q 6,36 12,38 Q 15,40 12,45 Q 8,45 10,55" fill="none" />
+              
+              <path d="M 58,51 L 45,28" />
+              <path d="M 45,28 L 15,31 L 18,11 L 48,8 Z" fill="none" />
+              <path d="M 23,15 L 23,25 M 23,20 L 27,20 M 27,15 L 27,25" />
+              <path d="M 31,16 L 36,15 M 31,16 L 31,25 M 31,21 L 35,20.5 M 31,25 L 36,24.5" />
+              <path d="M 41,16 L 41,25 M 41,25 L 45,24.5" />
+              <path d="M 49,15 L 49,25 M 49,15 C 55,15 55,20 49,20" />
+            </svg>
+          </div>
+          <p class="text-lg md:text-xl font-bold mt-3 opacity-90 max-w-md italic">
+            Defeat executive dysfunction, one micro-step at a time.
+          </p>
+        </div>
+
+        <!-- Task splitter form -->
+        <div class="flex flex-col gap-6">
+          
+          <!-- Search field -->
+          <div class="flex flex-col gap-2">
+            <label class="text-xl font-black flex items-center gap-2">
+              <span>📝 What big task is white-lighting your brain?</span>
+            </label>
+            <div class="relative">
+              <input
+                id="task-input"
+                type="text"
+                placeholder="e.g. Clean my bedroom, study history chapter, fold clothes..."
+                class="w-full p-4 pr-12 text-lg doodle-border doodle-border-pill bg-transparent font-bold placeholder-zinc-500/70 text-[var(--ink-color)]"
+                maxlength="100"
+                oninput="handleInputState()"
+              />
+              <button
+                id="clear-btn"
+                onclick="clearInput()"
+                class="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-red-500 hidden cursor-pointer p-1"
+              >
+                <i data-lucide="trash-2"></i>
+              </button>
+            </div>
+
+            <!-- Quick templates container -->
+            <div class="mt-2">
+              <p class="text-sm font-black opacity-80 mb-1.5">💡 Or choose a starting point:</p>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="applyPreset('Clean my massive messy room')" class="text-xs px-2.5 py-1.5 doodle-border-sm bg-transparent cursor-pointer transition-transform hover:scale-105 active:scale-95 text-[var(--ink-color)]">🧹 Clean Room</button>
+                <button onclick="applyPreset('Study for upcoming exam')" class="text-xs px-2.5 py-1.5 doodle-border-sm bg-transparent cursor-pointer transition-transform hover:scale-105 active:scale-95 text-[var(--ink-color)]">📚 Study Topic</button>
+                <button onclick="applyPreset('Fold the giant laundry pile')" class="text-xs px-2.5 py-1.5 doodle-border-sm bg-transparent cursor-pointer transition-transform hover:scale-105 active:scale-95 text-[var(--ink-color)]">🧺 Fold Laundry</button>
+                <button onclick="applyPreset('Write college essay draft')" class="text-xs px-2.5 py-1.5 doodle-border-sm bg-transparent cursor-pointer transition-transform hover:scale-105 active:scale-95 text-[var(--ink-color)]">💻 Start Essay</button>
+                <button onclick="applyPreset('Clean the dirty sink of dishes')" class="text-xs px-2.5 py-1.5 doodle-border-sm bg-transparent cursor-pointer transition-transform hover:scale-105 active:scale-95 text-[var(--ink-color)]">🍽️ Dish Stack</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Energy Levels Selectors -->
+          <div class="flex flex-col gap-2">
+            <label class="text-xl font-black">🔋 What is your energy tank volume right now?</label>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <button
+                id="energy-low"
+                onclick="setEnergy('low')"
+                class="energy-tab-button p-3 text-sm md:text-base doodle-border-pill cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1.5 font-black transition-all bg-[var(--accent-blue)] text-white scale-[1.03]"
+              >
+                <span class="text-base sm:text-lg">🔋</span>
+                <span>Low Energy</span>
+              </button>
+
+              <button
+                id="energy-panic"
+                onclick="setEnergy('panic')"
+                class="energy-tab-button p-3 text-sm md:text-base doodle-border-pill cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1.5 font-black transition-all text-[var(--ink-color)]"
+              >
+                <span class="text-base sm:text-lg">🚨</span>
+                <span>Panicking</span>
+              </button>
+
+              <button
+                id="energy-hyper"
+                onclick="setEnergy('hyper')"
+                class="energy-tab-button p-3 text-sm md:text-base doodle-border-pill cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1.5 font-black transition-all text-[var(--ink-color)]"
+              >
+                <span class="text-base sm:text-lg">⚡</span>
+                <span>Hyperfocused</span>
+              </button>
+
+              <button
+                id="energy-okay"
+                onclick="setEnergy('okay')"
+                class="energy-tab-button p-3 text-sm md:text-base doodle-border-pill cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1.5 font-black transition-all text-[var(--ink-color)]"
+              >
+                <span class="text-base sm:text-lg">😌</span>
+                <span>I'm Okay</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Main generation magic Button -->
+          <button
+            id="break-down-btn"
+            onclick="triggerBreakdown()"
+            class="w-full mt-2 py-4 px-6 text-2xl font-black doodle-border bg-amber-400 hover:bg-amber-300 dark:bg-amber-500 dark:hover:bg-amber-400 active:translate-y-[2px] transition-all text-neutral-950 flex items-center justify-center gap-3 cursor-pointer"
+            style="box-shadow: 3px 5px 0px var(--ink-color);"
+          >
+            <span id="magic-btn-content" class="flex items-center gap-2">
+              <i data-lucide="wand-2"></i>
+              <span>Break It Down!</span>
+            </span>
+          </button>
+
+        </div>
+
+        <!-- Bitey the ADHD counselor advice companion -->
+        <div id="bitey-pad" onclick="rotateAdvice()" class="mt-8 pt-4 border-t-2 border-dashed border-zinc-500/30 flex items-start gap-4 cursor-pointer select-none group">
+          <div id="bitey-emoji" class="text-3xl font-mono pt-1 text-[var(--accent-blue)] transform group-hover:scale-110 group-hover:rotate-6 transition-transform">
+            (•◡•) 
+          </div>
+          <div class="flex-1">
+            <span class="text-xs font-black uppercase tracking-wider opacity-60 flex items-center gap-1.5">
+              <span>Little Companion Bitey</span>
+              <span class="bg-amber-200 text-amber-900 px-1.5 py-0.2 rounded-full dark:bg-amber-800/60 dark:text-amber-100 font-extrabold text-[10px] scale-95 origin-left">Click for tips!</span>
+            </span>
+            <p id="bitey-quote" class="text-base font-bold opacity-90 mt-0.5 italic leading-snug">
+              "Even if you only complete one microscopic step today, that is a 100% total victory!"
+            </p>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Dynmically Populated Checklist Area -->
+      <div id="baby-checklist-container" class="hidden flex flex-col gap-4">
+        
+        <div class="doodle-border p-6 md:p-8 notebook-bg shadow-lg flex flex-col gap-4">
+          
+          <div class="flex items-center justify-between border-b border-[var(--ink-color)]/20 pb-3 pl-6">
+            <span class="font-black text-lg text-[var(--accent-blue)] flex items-center gap-2">
+              <i data-lucide="list-checks" class="w-5 h-5"></i>
+              <span>Your Cozy Micro-Steps Plan</span>
+            </span>
+            <button onclick="discardSheet()" class="text-sm font-black flex items-center gap-1 text-red-500 hover:text-red-400 cursor-pointer bg-transparent border-none p-1">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              <span>Throw Sheet Away</span>
+            </button>
+          </div>
+
+          <!-- Dopamine levels loading slider progress -->
+          <div class="pl-6 flex flex-col gap-2">
+            <div class="flex justify-between items-baseline">
+              <span class="text-sm font-black uppercase tracking-wider opacity-70">⚡ Dopamine Completed:</span>
+              <span id="progress-percent-label" class="text-lg font-black">0% Loaded</span>
+            </div>
+            
+            <div class="h-6 w-full doodle-border bg-transparent overflow-hidden rounded p-0.5">
+              <div id="progress-bar-fill" class="h-full doodle-hatch-fill rounded transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Steps Checklist Placeholder -->
+          <div id="checklist-steps-list" class="flex flex-col mt-2">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- Simple manual step appending form -->
+          <div class="flex gap-2 pl-6 mt-4">
+            <input
+              id="custom-step-input"
+              type="text"
+              placeholder="Add your own custom baby action..."
+              class="flex-1 p-3 text-base doodle-border-sm bg-transparent font-bold placeholder-zinc-500/60"
+            />
+            <button onclick="addCustomStep()" class="px-5 py-2 doodle-border-sm hover:bg-[var(--accent-blue)] hover:text-white transition-colors cursor-pointer font-black flex items-center gap-1.5">
+              <i data-lucide="plus"></i>
+              <span>Add</span>
+            </button>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- Footnotes with developer dedication heart -->
+      <div class="flex flex-col items-center gap-1.5 mt-3 select-none">
+        <div class="flex justify-center items-center gap-1 text-sm font-extrabold opacity-70">
+          <span>Crafted with</span>
+          <svg class="w-4 h-4 text-red-500 fill-red-500 hover:scale-125 transition-transform cursor-pointer" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+          </svg>
+          <span>for beautiful, vibrant divergent brains.</span>
+        </div>
+        <div class="text-xs font-black opacity-60 text-center flex items-center gap-1 text-[var(--ink-color)]">
+          <span>made with a wobbly pen, for brains that need a smaller first step</span>
+          <span>🖊️</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Complete Victory Congratulatory dialog sheet -->
+    <div id="victory-modal" class="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 hidden">
+      <div class="doodle-border p-8 bg-[var(--paper-bg)] text-[var(--ink-color)] max-w-md w-full text-center relative animate-float shadow-2xl">
+        <div class="text-6xl mb-4">🏆</div>
+        
+        <h3 class="text-3xl font-black mb-2">Defeat Complete!</h3>
+        <p class="text-lg font-bold opacity-95 mb-6 leading-relaxed">
+          Executive dysfunction has been soundly defeated! You took a heavy mountain, carved it into little bite-size cookies, and ate them all. Celebrate this wonderful win!
+        </p>
+
+        <div class="flex flex-col gap-3">
+          <button
+            onclick="claimDopamineBonus()"
+            class="w-full py-3 doodle-border bg-amber-400 dark:bg-amber-500 hover:bg-amber-300 text-neutral-950 transition-colors font-black text-xl cursor-pointer"
+            style="box-shadow: 2px 4px 0px var(--ink-color);"
+          >
+            ⚡ Claim More Dopamine !
+          </button>
+
+          <button
+            onclick="resetQuest()"
+            class="w-full py-2.5 doodle-border-sm bg-transparent hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors font-black text-lg cursor-pointer text-[var(--ink-color)]"
+          >
+            Start Another Quest
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Core App State & Logic Functions -->
+    <script>
+      let soundEnabled = true;
+      let currentTheme = 'light';
+      let currentEnergy = 'low';
+      let taskSteps = [];
+      
+      const adviceTips = [
+        "Even if you only complete one microscopic step today, that is a 100% total victory!",
+        "Is your throat parched? Grab an refreshing sip of water for your body right now.",
+        "Done is infinitely better than perfect. 'Clean enough' is a supreme human superpower!",
+        "It is 500% fine to do these steps completely out of order. Follow your sparkles!",
+        "If a step feels heavy, split it even smaller! No movement is too microscopic.",
+        "Put on some low-fi background soundscapes or video game music to keep your mind cozy.",
+        "Forget the finish line. We are only gently tip-toeing through the very next inch.",
+        "Hold tremendous gentleness with your processing. You possess a unique, brilliant mind.",
+        "The very hardest task is just getting your boots on. Even 1% is of cosmic proportions!"
+      ];
+      let tipIndex = 0;
+
+      // Ensure lucide icons are initialized instantly
+      window.addEventListener('DOMContentLoaded', () => {
+        lucide.createIcons();
+      });
+
+      // Sound active status
+      function toggleSound() {
+        soundEnabled = !soundEnabled;
+        const btn = document.getElementById("sound-toggle-btn");
+        const iconHolder = document.getElementById("sound-icon-holder");
+        const label = document.getElementById("sound-label");
+
+        if (soundEnabled) {
+          iconHolder.innerHTML = '<i data-lucide="volume-2"></i>';
+          label.innerText = "Bloops On";
+          playSynthesizedBeep(523.25, 120);
+        } else {
+          iconHolder.innerHTML = '<i data-lucide="volume-x"></i>';
+          label.innerText = "Muted";
+        }
+        lucide.createIcons();
+      }
+
+      // Theme toggle implementation
+      function toggleTheme() {
+        const docBody = document.body;
+        const themeBtn = document.getElementById("theme-toggle-btn");
+        const themeIcon = document.getElementById("theme-icon-holder");
+        const themeLabel = document.getElementById("theme-label");
+
+        if (currentTheme === 'light') {
+          currentTheme = 'dark';
+          docBody.classList.add('theme-dark', 'bg-[#1B1B19]', 'text-[#EBE6DD]');
+          themeIcon.innerHTML = '<i data-lucide="sun"></i>';
+          themeLabel.innerText = "Cozy Paper";
+          playSynthesizedBeep(440, 150, "triangle");
+        } else {
+          currentTheme = 'light';
+          docBody.classList.remove('theme-dark', 'bg-[#1B1B19]', 'text-[#EBE6DD]');
+          themeIcon.innerHTML = '<i data-lucide="moon"></i>';
+          themeLabel.innerText = "Midnight View";
+          playSynthesizedBeep(330, 150, "triangle");
+        }
+        lucide.createIcons();
+      }
+
+      // Play fun pitch tone
+      function playDoodleTone() {
+        playSynthesizedBeep(Math.random() * 300 + 400, 150);
+      }
+
+      // Rotates helpful tips
+      function rotateAdvice() {
+        tipIndex = (tipIndex + 1) % adviceTips.length;
+        document.getElementById("bitey-quote").innerText = `"${adviceTips[tipIndex]}"`;
+        
+        // Cozy face change
+        const emojis = ["(●'◡'●) ", "(＾◡＾) ", "(•◡•) ", "(*^.^*) ", "(^‿^) "];
+        document.getElementById("bitey-emoji").innerText = emojis[Math.floor(Math.random() * emojis.length)];
+        
+        playSynthesizedBeep(493.88, 120);
+      }
+
+      // Apply quick task presets
+      function applyPreset(presetText) {
+        document.getElementById("task-input").value = presetText;
+        handleInputState();
+        playSynthesizedBeep(329.63, 100);
+      }
+
+      // Hide or show clear button based on input state
+      function handleInputState() {
+        const val = document.getElementById("task-input").value;
+        const clearBtn = document.getElementById("clear-btn");
+        if (val.trim()) {
+          clearBtn.classList.remove("hidden");
+        } else {
+          clearBtn.classList.add("hidden");
+        }
+      }
+
+      // Clear search input box
+      function clearInput() {
+        document.getElementById("task-input").value = "";
+        handleInputState();
+        playSynthesizedBeep(180, 100);
+      }
+
+      // Highlighting Selected Energy level button
+      function setEnergy(energy) {
+        currentEnergy = energy;
+        const buttons = document.querySelectorAll('.energy-tab-button');
+        
+        buttons.forEach(btn => {
+          btn.classList.remove('bg-[var(--accent-blue)]', 'bg-[var(--accent-green)]', 'bg-red-600/80', 'bg-[#A58FCF]', 'text-white', 'scale-[1.03]');
+          btn.classList.add('text-[var(--ink-color)]');
+        });
+
+        const activeBtn = document.getElementById(`energy-${energy}`);
+        activeBtn.classList.remove('text-[var(--ink-color)]');
+
+        if (energy === 'low') {
+          activeBtn.classList.add('bg-[var(--accent-blue)]', 'text-white', 'scale-[1.03]');
+          playSynthesizedBeep(329.63, 100);
+        } else if (energy === 'panic') {
+          activeBtn.classList.add('bg-red-600/80', 'text-white', 'scale-[1.03]');
+          playSynthesizedBeep(392.00, 100);
+        } else if (energy === 'hyper') {
+          activeBtn.classList.add('bg-[var(--accent-green)]', 'text-white', 'scale-[1.03]');
+          playSynthesizedBeep(493.88, 100);
+        } else if (energy === 'okay') {
+          activeBtn.classList.add('bg-[#A58FCF]', 'text-white', 'scale-[1.03]');
+          playSynthesizedBeep(440.00, 100);
+        }
+      }
+
+      // Generator logic
+      function triggerBreakdown() {
+        const inputField = document.getElementById("task-input");
+        const val = inputField.value.trim();
+        if (!val) {
+          playSynthesizedBeep(220, 250, "sawtooth");
+          // Wiggle input field to draw attention
+          inputField.classList.add("animate-scribble");
+          setTimeout(() => inputField.classList.remove("animate-scribble"), 300);
+          return;
+        }
+
+        const btn = document.getElementById("break-down-btn");
+        const btnContent = document.getElementById("magic-btn-content");
+
+        // Put button to loading scribble state
+        btn.disabled = true;
+        btnContent.innerHTML = '<span class="animate-scribble font-mono">✎...</span><span>Sharpening Pencil...</span>';
+        playSynthesizedBeep(350, 100);
+
+        setTimeout(() => {
+          playSynthesizedBeep(450, 120);
+        }, 150);
+
+        setTimeout(() => {
+          generateSteps(val);
+          
+          // Reset button text
+          btn.disabled = false;
+          btnContent.innerHTML = '<i data-lucide="wand-2"></i><span>Break It Down!</span>';
+          lucide.createIcons();
+
+          // Reveal container sheet with soft wiggle highlight
+          const sheet = document.getElementById("baby-checklist-container");
+          sheet.classList.remove("hidden");
+          sheet.scrollIntoView({ behavior: 'smooth' });
+          
+          playSynthesizedBeep(659.25, 300);
+        }, 1200);
+      }
+
+      // Generate localized, reassuring ADHD tasks
+      function generateSteps(taskText) {
+        const input = taskText.toLowerCase();
+        let list = [];
+
+        const isCleaning = input.includes("clean") || input.includes("room") || input.includes("apartment") || input.includes("house") || input.includes("kitchen") || input.includes("bath") || input.includes("wash") || input.includes("tidy") || input.includes("clothes") || input.includes("laundry") || input.includes("dishes");
+        const isStudying = input.includes("study") || input.includes("exam") || input.includes("test") || input.includes("homework") || input.includes("read") || input.includes("write") || input.includes("learn") || input.includes("essay") || input.includes("project") || input.includes("math") || input.includes("history");
+
+        if (isCleaning) {
+          if (currentEnergy === 'panic') {
+            list = [
+              "Take 3 deep, grounding breaths. Settle down inside. Your worth is not defined by external clutter.",
+              "Scan the room for exactly ONE item of trash or laundry. Move only that item. You are now officially in motion.",
+              "Close your eyes and shake your hands out like a wet retriever to physically shake off the anxiety and standards.",
+              "Rinse just one single mug or cup at the kitchen sink, dry it, and declare ourselves victorious. We started!"
+            ];
+          } else if (currentEnergy === 'hyper') {
+            list = [
+              "We have high brain power! Grab a trash bag and race the clock to stash 5 items of absolute garbage in under 30 seconds. Go!",
+              "Clear all loose clutter off your main desk. Stash unsorted items into a temporary 'Doom Box' out of your sight. We will deal with it tomorrow, today we win space!",
+              "Wipe down your newly reclaimed flat surface with speed, fury, and satisfying drama. Behold: civilization!",
+              "Sort your floor laundry mountain into 'clean' and 'questionable' subgroups. Pat yourself on the back like a hero."
+            ];
+          } else if (currentEnergy === 'okay') {
+            list = [
+              "Pick up exactly three stray pieces of clutter and slide them back into their rightful homes (or establish new homes for them).",
+              "Pick a single visual hotspot—like the top of your bedside table—and spend 3 minutes organizing it beautifully.",
+              "Grab a damp cloth, wipe down one single high-traffic countertop, and admire your clean work.",
+              "Stop and celebrate with 10 seconds of pure, sweet dopamine for actually starting your cleaning quest."
+            ];
+          } else { // Low energy
+            list = [
+              "Sit or lounge in a cozy spot. Cast your eyes about and nudge exactly one stray sock or shirt closer to the laundry hamper.",
+              "Reclaim a tiny, easy, 6x6 inch territory on any desk or table. This is your safe zone.",
+              "Slowly wipe or dust that single 6x6 inch square. Sloth-speed is still a positive velocity.",
+              "Sip some chilled water. You established a clean beachhead; celebrate this slow, beautiful victory."
+            ];
+          }
+        } else if (isStudying) {
+          if (currentEnergy === 'panic') {
+            list = [
+              "Plant both feet flat on the ground. Inhale for 4 seconds, hold for 4, exhale for 4. We do not need to master this topic today; we just need to glance at it.",
+              "Open your book, tab, or notes. Read exactly the first heading out loud in a dramatic Shakespearean voice to demystify it.",
+              "Read exactly three sentences of the actual text. If your brain starts screaming, look away. Ten words is infinitely more than zero words.",
+              "Congratulate your brain for showing up. Write down a tiny doodle of a cat or star in the notebook margin to prove you were here."
+            ];
+          } else if (currentEnergy === 'hyper') {
+            list = [
+              "Your brain machine is spinning fast! Open a blank document and dump a rapid, chaotic 3-bullet core outline of what you *think* you need to know.",
+              "Sprint-read exactly two subheadings like a speedrunner looking for hidden cheat codes. Scan only for bold terms!",
+              "Type a single one-sentence summary of what you just scanned. Explain it to yourself like you're five years old (no fancy jargon).",
+              "Post a physical sticky note on your monitor with your exact next microscopic focus area so your brain doesn't drift."
+            ];
+          } else if (currentEnergy === 'okay') {
+            list = [
+              "Assemble your references and open the active topic page. Place your favorite pen next to it like a tactical tool.",
+              "Set a cozy timer for exactly 10 minutes. Commit to reading at a comfortable, peaceful pace without checking notifications.",
+              "Synthesize what you read by sketching 2 key terms or concepts as silly, simplified drawings on a scrap piece of paper.",
+              "Stand up, stretch your limbs like a majestic cat, hydrate, and reward yourself for a solid focused session."
+            ];
+          } else { // Low energy
+            list = [
+              "Cuddle up with your book, notebook, or laptop in bed or a couch. Comfort is a completely valid study aid here.",
+              "Commit to reading/skimming just one single page or section with absolutely zero pressure to memorize or test yourself.",
+              "Underline or highlight exactly one keyword or definition because it looks or sounds exceptionally cool.",
+              "Close the book or tab. You moved the ball forward with low battery. That is extremely impressive discipline."
+            ];
+          }
+        } else {
+          // Universal tasks
+          if (currentEnergy === 'panic') {
+            list = [
+              "Slowly drop your shoulders away from your ears. Settle into your chair. You are safe, and this task is just paper and pixels.",
+              "Make an easy pact with yourself: we are going to work on this for exactly 60 seconds, and then we are allowed to stop if we hate it.",
+              "Doodle the name of your task in silly bubble-letters on some scrap paper to demystify the beast.",
+              "Give yourself massive credit for looking at the sheet. Starting is always the heaviest part of the entire lift!"
+            ];
+          } else if (currentEnergy === 'hyper') {
+            list = [
+              "Speed-close or minimize three social media or shopping tabs that are leeching your focus. Cast them out!",
+              "Set a 15-minute timer and challenge yourself to speedrun the absolute easiest first sub-action of this task like a pro.",
+              "Scribble down your next three actionable moves on paper so you can chain-combo them together while your focus is hot.",
+              "Do a quick, victorious desk wiggle and take a 1-minute deep breath of oxygen before continuing."
+            ];
+          } else if (currentEnergy === 'okay') {
+            list = [
+              "Clear a small physical workspace. Make sure your water, notes, and headphones are within effortless arm's reach.",
+              "Commit to focusing on your project at a steady, gentle pace for 10 minutes. No multi-tasking, just peace.",
+              "Draft a simple, satisfying handwritten checklist of exactly three actionable micro-items.",
+              "Give yourself a quiet high-five. You are showing up for yourself and making real, confident progress."
+            ];
+          } else { // Low energy
+            list = [
+              "Slink over and sit comfortably right in front of your task area. No pressure to start, just occupy the coordinate.",
+              "Touch or tap one physical item or click the active window you need to do this task. Connect with the medium.",
+              "Pledge to work on the most microscopic, tiny sub-part of this for exactly 60 seconds.",
+              "Pat yourself on the head! Even a millimeter of movement under low power counts as a massive, proud victory."
+            ];
+          }
+        }
+
+        taskSteps = list.map((text, i) => ({
+          id: `step-${Date.now()}-${i}`,
+          text: text,
+          completed: false
+        }));
+
+        renderChecklist();
+      }
+
+      // Render interactive pad steps
+      function renderChecklist() {
+        const stepsList = document.getElementById("checklist-steps-list");
+        stepsList.innerHTML = "";
+
+        taskSteps.forEach((step) => {
+          const stepDiv = document.createElement("div");
+          stepDiv.id = step.id;
+          stepDiv.className = "flex items-start gap-3 py-3 border-b border-dashed border-[var(--ink-color)]/10 pr-2 pl-6 min-h-[3.5rem] group transition-all";
+          
+          stepDiv.innerHTML = `
+            <!-- Checkbox -->
+            <button onclick="toggleStep('${step.id}')" class="mt-1 w-6 h-6 flex items-center justify-center doodle-border-sm cursor-pointer hover:scale-105 active:scale-95 bg-transparent shrink-0">
+              <div class="w-3.5 h-3.5 rounded-sm ${step.completed ? 'bg-[var(--accent-green)]' : ''}"></div>
+            </button>
+
+            <!-- Text Content -->
+            <div class="flex-1 pt-0.5 relative">
+              <span class="text-xl font-bold break-words select-none transition-all duration-300 relative inline ${step.completed ? 'opacity-40 text-neutral-400' : 'opacity-100'}">
+                ${step.completed ? '<span class="strike-line w-full"></span>' : ''}
+                ${step.text}
+              </span>
+              
+              <!-- Quick dynamic splitter buttons -->
+              ${!step.completed ? `
+                <div class="flex gap-4 mt-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <button onclick="splitStep('${step.id}', '${step.text.replace(/'/g, "\\'")}')" class="text-xs font-black text-[var(--accent-blue)] hover:underline flex items-center gap-1 cursor-pointer bg-transparent border-none">
+                    <i data-lucide="scissors" class="w-3.5 h-3.5"></i>
+                    <span>Split smaller</span>
+                  </button>
+                  <button onclick="deleteStep('${step.id}')" class="text-xs font-black text-red-500 hover:underline flex items-center gap-1 cursor-pointer bg-transparent border-none">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span>Remove</span>
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+          `;
+
+          stepsList.appendChild(stepDiv);
+        });
+
+        lucide.createIcons();
+        updateProgress();
+      }
+
+      // Toggle standard item completed state
+      function toggleStep(id) {
+        const step = taskSteps.find(s => s.id === id);
+        if (!step) return;
+
+        step.completed = !step.completed;
+
+        if (step.completed) {
+          playSynthesizedBeep(587.33, 200);
+          showConfettiBlast();
+        } else {
+          playSynthesizedBeep(293.66, 150, "triangle");
+        }
+
+        renderChecklist();
+      }
+
+      // Split a big micro action into two ridiculous elements
+      function splitStep(id, text) {
+        playSynthesizedBeep(330, 150, "triangle");
+        
+        const index = taskSteps.findIndex(s => s.id === id);
+        if (index === -1) return;
+
+        let stepA = "";
+        let stepB = "";
+        const lower = text.toLowerCase();
+
+        if (lower.includes("read") || lower.includes("book") || lower.includes("textbook")) {
+          stepA = "Nudge the physical book/resource so it gently makes direct skin contact with your hand.";
+          stepB = "Gently slide open literally any page (feel free to look away or ignore the text for 5 seconds).";
+        } else if (lower.includes("desk") || lower.includes("table") || lower.includes("surface")) {
+          stepA = "Pick up exactly ONE stray wrapper or container off your desk and throw it aside.";
+          stepB = "Groom that newly claimed tiny square of space with ultimate pride. Behold: workspace!";
+        } else if (lower.includes("trash") || lower.includes("bin") || lower.includes("garbage")) {
+          stepA = "Scan your immediate feet area and pinch one small crumb, paper scrap, or wrapper.";
+          stepB = "Fling it into the bin. You are formally a high-accuracy sniper of clutter.";
+        } else if (lower.includes("write") || lower.includes("essay") || lower.includes("screen") || lower.includes("type")) {
+          stepA = "Type one single letter—or write the title in a completely ridiculous font to break the ice.";
+          stepB = "Type one single sentence, even if it is a terrible draft. We edit later, we build now.";
+        } else {
+          stepA = "Do the 'Zero Step': take 3 deep, grounding breaths, drop your shoulders, and point your body at your workspace.";
+          stepB = `Tackle the most microscopic 10% shred of: "${text}". No pressure to finish!`;
+        }
+
+        taskSteps.splice(index, 1, 
+          { id: `${id}-part-a`, text: stepA, completed: false },
+          { id: `${id}-part-b`, text: stepB, completed: false }
+        );
+
+        renderChecklist();
+      }
+
+      // Delete standard step
+      function deleteStep(id) {
+        playSynthesizedBeep(196, 120, "sawtooth");
+        taskSteps = taskSteps.filter(s => s.id !== id);
+        renderChecklist();
+      }
+
+      // Add manually configured custom step
+      function addCustomStep() {
+        const input = document.getElementById("custom-step-input");
+        const text = input.value.trim();
+        if (!text) return;
+
+        taskSteps.push({
+          id: `custom-${Date.now()}`,
+          text: text,
+          completed: false
+        });
+
+        input.value = "";
+        playSynthesizedBeep(523.25, 120);
+        renderChecklist();
+      }
+
+      // Handle custom plan release
+      function discardSheet() {
+        playSynthesizedBeep(150, 200, "sawtooth");
+        document.getElementById("baby-checklist-container").classList.add("hidden");
+        taskSteps = [];
+      }
+
+      // Calculate state progress bars
+      function updateProgress() {
+        const completed = taskSteps.filter(s => s.completed).length;
+        const total = taskSteps.length;
+        const progress = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+        document.getElementById("progress-bar-fill").style.width = `${progress}%`;
+        document.getElementById("progress-percent-label").innerText = `${progress}% Loaded`;
+
+        if (total > 0 && completed === total) {
+          setTimeout(() => {
+            triggerVictoryCelebration();
+          }, 350);
+        }
+      }
+
+      // Congratulation pop up modal
+      function triggerVictoryCelebration() {
+        document.getElementById("victory-modal").classList.remove("hidden");
+        
+        // Synth triumph run!
+        playSynthesizedBeep(523.25, 150);
+        setTimeout(() => playSynthesizedBeep(659.25, 150), 100);
+        setTimeout(() => playSynthesizedBeep(783.99, 150), 200);
+        setTimeout(() => playSynthesizedBeep(1046.50, 450), 300);
+      }
+
+      // Claim reward button trigger
+      function claimDopamineBonus() {
+        playSynthesizedBeep(880, 100);
+        setTimeout(() => playSynthesizedBeep(1109.73, 100), 80);
+        setTimeout(() => playSynthesizedBeep(1318.51, 150), 160);
+        showConfettiBlast();
+      }
+
+      // Clear layout and return to empty start
+      function resetQuest() {
+        document.getElementById("victory-modal").classList.add("hidden");
+        document.getElementById("baby-checklist-container").classList.add("hidden");
+        document.getElementById("task-input").value = "";
+        handleInputState();
+        taskSteps = [];
+        playSynthesizedBeep(330, 200, "triangle");
+      }
+
+      // Visual particle blast effect
+      function showConfettiBlast() {
+        const emojis = ["⭐", "✨", "🎉", "⚡", "🌸", "💡", "🎨", "👾", "❤️"];
+        const colors = ["#4A76A8", "#6E8E75", "#D4A5A5", "#E39A59", "#A58FCF"];
+        const container = document.getElementById("confetti-container");
+
+        for (let i = 0; i < 18; i++) {
+          const el = document.createElement("div");
+          el.innerText = emojis[Math.floor(Math.random() * emojis.length)];
+          el.style.position = "absolute";
+          el.style.fontSize = `${Math.random() * 1.5 + 1}rem`;
+          el.style.left = `${50 + (Math.random() * 60 - 30)}%`;
+          el.style.top = `${40 + (Math.random() * 40 - 20)}%`;
+          el.style.pointerEvents = "none";
+          el.style.zIndex = "100";
+          el.style.transition = "transform 1.2s cubic-bezier(0.25, 1, 0.5, 1), opacity 1.2s ease-out";
+          
+          container.appendChild(el);
+          
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              const angle = Math.random() * Math.PI * 2;
+              const distance = Math.random() * 180 + 60;
+              const tx = Math.cos(angle) * distance;
+              const ty = Math.sin(angle) * distance - 100; // Drift upwards
+              el.style.transform = `translate(${tx}px, ${ty}px) rotate(${Math.random() * 360}deg)`;
+              el.style.opacity = "0";
+            });
+          });
+          
+          setTimeout(() => {
+            el.remove();
+          }, 1300);
+        }
+      }
+
+      // Synthesizer Audio Generator
+      function playSynthesizedBeep(freq = 587.33, duration = 200, type = "sine") {
+        if (!soundEnabled) return;
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          const ctx = new AudioContextClass();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, ctx.currentTime);
+          
+          if (freq === 587.33) {
+            osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + duration / 1000);
+          }
+          
+          gain.gain.setValueAtTime(0.06, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration / 1000);
+          
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          
+          osc.start();
+          osc.stop(ctx.currentTime + duration / 1000);
+        } catch (e) {
+          console.warn("Blocked Audio context trigger", e);
+        }
+      }
+    </script>
+  </body>
+</html>
